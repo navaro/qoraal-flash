@@ -116,6 +116,17 @@ NVOL3_UINT_INSTANCE_DECL(_tv,
                 0,
                 NVOL3_SECTOR_VERSION) ;
 
+/* The same volume declared with layout version 1, over the same sectors. */
+NVOL3_UINT_INSTANCE_DECL(_tv_layout1,
+                TEST_SECTOR1,
+                TEST_SECTOR2,
+                TEST_SECTOR_SIZE,
+                TEST_DATA_SIZE,
+                TEST_DATA_SIZE,
+                TEST_HASH_SIZE,
+                0,
+                NVOL3_SECTOR_VERSION_LAYOUT(1)) ;
+
 #pragma pack(1)
 typedef struct TEST_RECORD_S {
     NVOL3_RECORD_HEAD_T head ;
@@ -145,14 +156,20 @@ tv_max_records (void)
 }
 
 static int32_t
-tv_set (uint32_t key, uint8_t fill)
+tv_set_in (NVOL3_INSTANCE_T *inst, uint32_t key, uint8_t fill)
 {
     TEST_RECORD_T rec ;
     memset (&rec, 0, sizeof(rec)) ;
     rec.key = key ;
     memset (rec.data, fill, sizeof(rec.data)) ;
-    return nvol3_record_set (&_tv, (NVOL3_RECORD_T*)&rec,
+    return nvol3_record_set (inst, (NVOL3_RECORD_T*)&rec,
                     sizeof(uint32_t) + TEST_DATA_SIZE) ;
+}
+
+static int32_t
+tv_set (uint32_t key, uint8_t fill)
+{
+    return tv_set_in (&_tv, key, fill) ;
 }
 
 static int32_t
@@ -361,6 +378,53 @@ test_write_failure_during_move (void)
             survived) ;
 }
 
+/*
+ * A layout version change makes a volume reject the sectors written under the
+ * old one, so a registry or tallies volume that moves or resizes is reset
+ * instead of reading another volume's records. Layout version 0 is the plain
+ * sector version, so volumes declared without one keep their records.
+ */
+static void
+test_layout_version_change (void)
+{
+    uint32_t i ;
+
+    printf ("  test_layout_version_change\n") ;
+    CHECK (NVOL3_SECTOR_VERSION_LAYOUT(0) == NVOL3_SECTOR_VERSION,
+            "layout version 0 is 0x%.4x",
+            (uint32_t)NVOL3_SECTOR_VERSION_LAYOUT(0)) ;
+
+    tv_fresh () ;
+    CHECK (nvol3_load (&_tv) == EOK, "load failed") ;
+    for (i = 0; i < 8; i++) {
+        CHECK (tv_set (i, (uint8_t)(0xC0 | i)) == EOK, "set %u failed", i) ;
+    }
+
+    /* the same version keeps the records */
+    CHECK (nvol3_validate (&_tv) == EOK, "same version rejected") ;
+    CHECK (nvol3_load (&_tv) == EOK && _tv.inuse == 8,
+            "same version kept %u of 8 records", _tv.inuse) ;
+    nvol3_unload (&_tv) ;
+
+    /* another version rejects them, and the reset starts the volume empty */
+    CHECK (nvol3_validate (&_tv_layout1) == E_VERSION,
+            "version 1 accepted version 0 sectors") ;
+    CHECK (nvol3_reset (&_tv_layout1) == EOK, "reset to version 1 failed") ;
+    CHECK (_tv_layout1.inuse == 0, "version 1 read %u version 0 records",
+            _tv_layout1.inuse) ;
+
+    /* the new version keeps its own records */
+    CHECK (tv_set_in (&_tv_layout1, 1, 0xD1) == EOK, "set in version 1 failed") ;
+    CHECK (nvol3_validate (&_tv_layout1) == EOK, "version 1 rejected itself") ;
+    CHECK (nvol3_load (&_tv_layout1) == EOK && _tv_layout1.inuse == 1,
+            "version 1 kept %u of 1 record", _tv_layout1.inuse) ;
+    nvol3_unload (&_tv_layout1) ;
+
+    /* and going back to version 0 does not read them either */
+    CHECK (nvol3_validate (&_tv) == E_VERSION,
+            "version 0 accepted version 1 sectors") ;
+}
+
 /*===========================================================================*/
 
 int
@@ -376,6 +440,7 @@ main (void)
     test_hole_does_not_truncate () ;
     test_short_length_record () ;
     test_write_failure_during_move () ;
+    test_layout_version_change () ;
 
     nvol3_unload (&_tv) ;
 

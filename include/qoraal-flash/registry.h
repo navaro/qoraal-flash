@@ -41,7 +41,13 @@
 
 typedef NVOL3_INSTANCE_T REGISTRY_INSTANCE_T;
 
-#define REGISTRY_INST_DECL(name, start_addr, sector_size, key_size, data_size, hashsize)  \
+/*
+ * version is the registry's own layout version, 0 to 15. Change it when the
+ * registry moves, resizes or changes its key or value size: sectors written
+ * under another version are rejected, so registry_start() resets the
+ * registry and it starts empty. REGISTRY_INST_DECL keeps version 0.
+ */
+#define REGISTRY_INST_DECL_VER(name, start_addr, sector_size, key_size, data_size, hashsize, version)  \
         NVOL3_INSTANCE_DECL(name, \
             start_addr, \
             start_addr + sector_size, \
@@ -52,7 +58,10 @@ typedef NVOL3_INSTANCE_T REGISTRY_INSTANCE_T;
             sizeof(uint16_t)*2 + data_size, \
             4 /*local_size*/, \
             0 /*tallie*/, \
-            NVOL3_SECTOR_VERSION /*version*/) ;
+            NVOL3_SECTOR_VERSION_LAYOUT(version) /*version*/) ;
+
+#define REGISTRY_INST_DECL(name, start_addr, sector_size, key_size, data_size, hashsize)  \
+        REGISTRY_INST_DECL_VER(name, start_addr, sector_size, key_size, data_size, hashsize, 0)
 
 
 #define REGISTRY_TYPE_NONE                  ((uint16_t)-1)

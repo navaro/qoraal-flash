@@ -176,8 +176,12 @@ typedef struct TALLIES_BLOCK_S {
  * @brief   Declare the application owned volume.
  * @note    local_size is 0 on purpose: the values live in the module blocks,
  *          so the dictionary only has to map a key to a slot index.
+ * @note    version is the volume's own layout version, 0 to 15. Change it
+ *          when the volume moves or resizes: sectors written under another
+ *          version are rejected, so tallies_start() resets the volume and
+ *          the counters start from zero. TALLIES_INST_DECL keeps version 0.
  */
-#define TALLIES_INST_DECL(name, start_addr, sector_size, hashsize)             \
+#define TALLIES_INST_DECL_VER(name, start_addr, sector_size, hashsize, version) \
         NVOL3_UINT_INSTANCE_DECL(name,                                         \
             start_addr,                                                        \
             start_addr + sector_size,                                          \
@@ -186,7 +190,10 @@ typedef struct TALLIES_BLOCK_S {
             0 /*local_size*/,                                                  \
             hashsize,                                                          \
             0 /*tallie*/,                                                      \
-            NVOL3_SECTOR_VERSION)
+            NVOL3_SECTOR_VERSION_LAYOUT(version))
+
+#define TALLIES_INST_DECL(name, start_addr, sector_size, hashsize)             \
+        TALLIES_INST_DECL_VER(name, start_addr, sector_size, hashsize, 0)
 
 /*===========================================================================*/
 /* External declarations.                                                    */
