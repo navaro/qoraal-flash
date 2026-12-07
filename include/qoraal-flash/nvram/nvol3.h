@@ -47,6 +47,17 @@
 #define NVOL3_SECTOR_VERSION_6                  0x0655
 #define NVOL3_SECTOR_VERSION                    NVOL3_SECTOR_VERSION_2
 
+/*
+ * The sector version of a volume with a layout version of its own, 0 to 15,
+ * held in the top four bits. Change a volume's layout version when it moves,
+ * resizes or changes its record size: a sector written under another version
+ * is rejected, so the volume is reset and starts empty instead of reading
+ * another volume's sectors as its own. Layout version 0 is
+ * NVOL3_SECTOR_VERSION itself, so existing volumes keep their records, and a
+ * change of NVOL3_SECTOR_VERSION still changes the version of every volume.
+ */
+#define NVOL3_SECTOR_VERSION_LAYOUT(layout)     ((uint16_t)(NVOL3_SECTOR_VERSION + ((layout) << 12)))
+
 
 #define NVOL3_PAGE_SIZE                         0x20            /**< @brief one page used at the start of the sector */
 #define NVOL3_HEADROOM                          0x04            /**< @brief min available slots before volume is full */

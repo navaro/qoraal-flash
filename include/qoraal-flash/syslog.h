@@ -72,13 +72,22 @@ typedef struct {
     NLOG3_T  log[SYSLOG_LOG_MAX] ;
 } SYSLOG_INSTANCE_T ;
 
-#define SYSLOG_INST_DECL(name, start, info_sector_count, info_sector_size, assert_sector_count, assert_sector_size) \
+/*
+ * version is the syslog's own layout version, written into every sector of
+ * both logs. Change it when the syslog moves or resizes: sectors written
+ * under another version are rejected, so syslog_start() wipes both logs and
+ * they start empty. SYSLOG_INST_DECL keeps version 0.
+ */
+#define SYSLOG_INST_DECL_VER(name, start, info_sector_count, info_sector_size, assert_sector_count, assert_sector_size, version) \
     static SYSLOG_INSTANCE_T name = { \
         {  \
-            NLOG3_LOG_DATA(start, info_sector_count, info_sector_size), \
-            NLOG3_LOG_DATA(start+info_sector_count*info_sector_size, assert_sector_count, assert_sector_size) \
+            NLOG3_LOG_DATA_VER(start, info_sector_count, info_sector_size, version), \
+            NLOG3_LOG_DATA_VER(start+info_sector_count*info_sector_size, assert_sector_count, assert_sector_size, version) \
         }  \
     };
+
+#define SYSLOG_INST_DECL(name, start, info_sector_count, info_sector_size, assert_sector_count, assert_sector_size) \
+    SYSLOG_INST_DECL_VER(name, start, info_sector_count, info_sector_size, assert_sector_count, assert_sector_size, 0U)
 
 #define SYSLOG_INFO_LOG                     0
 #define SYSLOG_ASSERT_LOG                   1
